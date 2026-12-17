@@ -1,0 +1,207 @@
+import 'package:flutter/material.dart';
+import 'package:tawfeeri/invoices_screen.dart';
+import 'package:tawfeeri/app_localizations.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tawfeeri/lucide_icons.dart';
+import 'package:tawfeeri/account_other_screens.dart';
+import 'package:tawfeeri/budget_stores_screens.dart';
+import 'package:tawfeeri/home_dashboard_screen.dart';
+import 'package:tawfeeri/inventory_screen.dart';
+import 'package:tawfeeri/meals_screen.dart';
+import 'package:tawfeeri/ramadan_screen.dart';
+import 'package:tawfeeri/recipes_screens.dart';
+import 'package:tawfeeri/reference_screens.dart';
+import 'package:tawfeeri/shopping_screen.dart';
+import 'package:tawfeeri/splash_onboarding_screens.dart';
+import 'package:tawfeeri/tokens.dart';
+import 'package:tawfeeri/design_kit.dart';
+
+final appRouter = GoRouter(
+  initialLocation: '/splash',
+  routes: [
+    GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
+    GoRoute(path: '/onboarding', pageBuilder: (_, state) => _fade(state, const OnboardingScreen())),
+    StatefulShellRoute.indexedStack(
+      pageBuilder: (context, state, shell) => _fade(state, _AppShell(shell: shell)),
+      branches: [
+        StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, __) => const HomeDashboardScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/meals', builder: (_, __) => const MealPlannerScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/shopping', builder: (_, __) => const ShoppingScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/inventory', builder: (_, __) => const InventoryScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/account', builder: (_, __) => const SettingsScreen())]),
+      ],
+    ),
+    GoRoute(path: '/household', pageBuilder: (_, state) => _slide(state, const HouseholdScreen())),
+    GoRoute(path: '/budget', pageBuilder: (_, state) => _slide(state, const BudgetScreen())),
+    GoRoute(path: '/stores', pageBuilder: (_, state) => _slide(state, const StoresScreen())),
+    GoRoute(path: '/products', pageBuilder: (_, state) => _slide(state, const ProductsScreen())),
+    GoRoute(
+      path: '/recipes',
+      pageBuilder: (_, state) => _slide(
+        state,
+        RecipesLibraryScreen(
+          initialCategory: state.uri.queryParameters['cat'],
+          initialTag: state.uri.queryParameters['tag'],
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/recipes/:id',
+      pageBuilder: (_, state) => _slide(state, RecipeDetailScreen(recipeId: int.parse(state.pathParameters['id']!))),
+    ),
+    GoRoute(path: '/ramadan', pageBuilder: (_, state) => _slide(state, const RamadanScreen())),
+    GoRoute(
+      path: '/reference/:kind',
+      pageBuilder: (_, state) => _slide(state, ReferenceScreen(kind: state.pathParameters['kind']!)),
+    ),
+    GoRoute(path: '/converter', pageBuilder: (_, state) => _slide(state, const ConverterScreen())),
+    GoRoute(path: '/smart-cook', pageBuilder: (_, state) => _slide(state, const SmartCookScreen())),
+    GoRoute(path: '/invoice-scanner', pageBuilder: (_, state) => _slide(state, const InvoiceScannerScreen())),
+    GoRoute(path: '/notifications', pageBuilder: (_, state) => _slide(state, const NotificationsScreen())),
+    GoRoute(path: '/backup', pageBuilder: (_, state) => _slide(state, const BackupScreen())),
+    GoRoute(path: '/settings', pageBuilder: (_, state) => _slide(state, const SettingsScreen())),
+    GoRoute(path: '/about', pageBuilder: (_, state) => _slide(state, const AboutScreen())),
+  ],
+);
+
+/// Fade-through with a gentle zoom: continues the splash animation.
+CustomTransitionPage<void> _fade(GoRouterState state, Widget child) => CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 520),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
+      transitionsBuilder: (context, anim, secondary, child) {
+        final a = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: a,
+          child: ScaleTransition(scale: Tween<double>(begin: 0.96, end: 1).animate(a), child: child),
+        );
+      },
+    );
+
+/// Fade + upward slide for pushed screens.
+CustomTransitionPage<void> _slide(GoRouterState state, Widget child) => CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 340),
+      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionsBuilder: (context, anim, secondary, child) {
+        final a = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: a,
+          child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(a), child: child),
+        );
+      },
+    );
+
+class _AppShell extends StatelessWidget {
+  const _AppShell({required this.shell});
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    final items = <({IconData icon, String label})>[
+      (icon: LucideIcons.home, label: l10n.navHome),
+      (icon: LucideIcons.utensils, label: l10n.navMeals),
+      (icon: LucideIcons.shoppingCart, label: l10n.navShopping),
+      (icon: LucideIcons.package, label: l10n.navInventory),
+      (icon: LucideIcons.settings, label: DS.of(context).navSettings),
+    ];
+    final cs = Theme.of(context).colorScheme;
+    final sem = Theme.of(context).extension<SemanticColors>()!;
+    final tt = Theme.of(context).textTheme;
+    return Scaffold(
+      body: shell,
+      // Same five destinations and same behavior as before; only the look changed:
+      // a flat rounded bar with a solid pill behind the selected item.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Tk.s16, 4, Tk.s16, Tk.s12),
+          child: Container(
+            height: 68,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: sem.softBorder),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++)
+                  Expanded(
+                    child: _NavItem(
+                      icon: items[i].icon,
+                      label: items[i].label,
+                      selected: shell.currentIndex == i,
+                      activeColor: Tk.accent,
+                      mutedColor: sem.mutedText,
+                      textStyle: tt.labelSmall,
+                      onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.mutedColor,
+    required this.textStyle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final Color activeColor, mutedColor;
+  final TextStyle? textStyle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : mutedColor;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            constraints: const BoxConstraints(minWidth: 56),
+            decoration: BoxDecoration(
+              color: selected ? activeColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 22, color: fg),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle?.copyWith(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, fontSize: 10.5),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
